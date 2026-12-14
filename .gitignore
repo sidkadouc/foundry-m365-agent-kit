@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+.azure/
+tools/anonymization_extra.txt
+*.zip

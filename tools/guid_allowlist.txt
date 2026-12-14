@@ -1,0 +1,3 @@
+# GUID autorisés (documentés publiquement). Un GUID par ligne, source en commentaire.
+# N'ajouter que des identifiants publiés dans la documentation Microsoft (jamais une valeur de tenant).
+00000003-0000-0000-c000-000000000000  # Microsoft Graph (application ID publié)

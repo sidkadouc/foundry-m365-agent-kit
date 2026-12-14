@@ -1,0 +1,14 @@
+{
+  "name": "foundry-m365-agent-kit",
+  "owner": {
+    "name": "Foundry M365 Agent Kit"
+  },
+  "plugins": [
+    {
+      "name": "foundry-m365-agents",
+      "source": "./plugins/foundry-m365-agents",
+      "version": "0.1.0",
+      "description": "Skills et agents spécialistes : agent hébergé Foundry dans Teams/Microsoft 365 Copilot, Work IQ, toolboxes + VNet, harness, passerelle MCP, évaluation, Copilot Credits."
+    }
+  ]
+}
