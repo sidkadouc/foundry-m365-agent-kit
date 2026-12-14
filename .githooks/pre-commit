@@ -1,0 +1,3 @@
+#!/bin/sh
+python tools/anonymization_guard.py || exit 1
+python tools/validate_kit.py || exit 1
