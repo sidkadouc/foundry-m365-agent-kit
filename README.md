@@ -1,6 +1,6 @@
 # Foundry M365 Agent Kit (`foundry-m365-agents`)
 
-Kit réutilisable pour **GitHub Copilot CLI** (plugin : **7 skills**, **4 agents spécialistes**, **4 guides d'architecture**, **10 templates** et **outils de validation/anonymisation**) permettant à une équipe projet de concevoir, développer et tester **en local**, déployer, sécuriser et exploiter un **agent hébergé Microsoft Foundry** exposé dans **Microsoft Teams** et **Microsoft 365 Copilot**.
+Kit réutilisable pour **GitHub Copilot CLI** et **GitHub Copilot App** (plugin Agent Plugins 1.0 : **7 skills**, **4 agents spécialistes**, **4 guides d'architecture**, **10 templates** et **outils de validation/anonymisation**) permettant à une équipe projet de concevoir, développer et tester **en local**, déployer, sécuriser et exploiter un **agent hébergé Microsoft Foundry** exposé dans **Microsoft Teams** et **Microsoft 365 Copilot**.
 
 > **Complémentaire de `microsoft-foundry`** : ce kit ne duplique pas le socle générique Foundry (création de projet standard, déploiement de modèles, quotas, RBAC générique, traces standards), pour lequel il renvoie à la skill `microsoft-foundry`. Il capitalise exclusivement les décisions, modes opératoires et pièges terrain propres à **Activity natif + Teams/Copilot**, **Work IQ**, **Agent 365 Calendar/Mail MCP**, **Toolboxes & VNet entreprise**, **Harness Agent Framework**, **Passerelle MCP sur ACA**, **Copilot Credits** et **Évaluation/Démo**.
 
@@ -83,21 +83,35 @@ git clone <url-du-depot> foundry-m365-agent-kit
 cd foundry-m365-agent-kit
 ```
 
-Puis, en ligne de commande **GitHub Copilot CLI** (ou en session interactive via `/plugin ...`), enregistrer votre clone local comme marketplace (via `.github/plugin/marketplace.json`) ou installer directement le répertoire du plugin `[PROUVÉ]` :
+Puis, en ligne de commande **GitHub Copilot CLI** (ou en session interactive via `/plugin ...`), enregistrer votre clone local comme marketplace (via `.github/plugin/marketplace.json`) ou monter le plugin à la volée pour tester `[PROUVÉ]` :
 
 ```powershell
-# Méthode 1 : ajouter le répertoire cloné comme marketplace local puis installer
+# Méthode 1 (recommandée) : ajouter le répertoire cloné comme marketplace local puis installer
 copilot plugin marketplace add <chemin-local-du-clone>
 copilot plugin install foundry-m365-agents@foundry-m365-agent-kit
+copilot plugin enable foundry-m365-agents@foundry-m365-agent-kit
 
-# Méthode 2 : installation directe du dossier plugin
-copilot plugin install <chemin-local-du-clone>\plugins\foundry-m365-agents
-
-# Vérifier l'installation
+# Vérifier l'installation (le statut doit être enabled)
 copilot plugin list
+
+# Méthode 2 (test ponctuel sans installation persistante) : montage direct avec --plugin-dir
+copilot --plugin-dir <chemin-local-du-clone>\plugins\foundry-m365-agents --agent foundry-m365-agents:foundry-m365-architect
 ```
 
 *Alternative projet autonome* : copier les dossiers souhaités de `plugins/foundry-m365-agents/skills/` et `plugins/foundry-m365-agents/com.github.copilot/agents/` dans le répertoire `.github/` de votre projet cible (les liens relatifs internes à chaque skill restent valides).
+
+### Option C — Utilisation dans GitHub Copilot App
+
+La **GitHub Copilot App** partage la configuration de plugins **GitHub Copilot CLI** (format **Agent Plugins 1.0**, avec `com.github.copilot/agents/*.agent.md`, `skills/` et `mcp.json`). Une fois le plugin installé via l'Option A ou l'Option B, aucune copie de fichiers dans `.github/` n'est nécessaire `[PROUVÉ]` :
+
+1. **Activer le plugin** : vérifier dans **Customize > Installed** (ou via `copilot plugin list`) que `foundry-m365-agents@foundry-m365-agent-kit` est bien activé (`enabled`). Si le plugin apparaît `disabled`, l'activer depuis l'interface ou via `copilot plugin enable foundry-m365-agents@foundry-m365-agent-kit` `[PROUVÉ]`.
+2. **Sélectionner un agent spécialiste** : ouvrir une nouvelle session de projet dans l'application et choisir l'agent souhaité dans le sélecteur d'agents. Les identifiants exposés par un plugin sont préfixés par le nom du plugin `[PROUVÉ]` :
+   - `foundry-m365-agents:foundry-m365-architect`
+   - `foundry-m365-agents:workiq-specialist`
+   - `foundry-m365-agents:foundry-enterprise-network-reviewer`
+   - `foundry-m365-agents:agent-delivery-engineer`
+3. **Skills et MCP automatiques** : dès l'activation du plugin, les **7 skills** du kit et le serveur MCP **`microsoft-learn`** (`plugins/foundry-m365-agents/mcp.json`) sont chargés dans les sessions de l'application `[PROUVÉ]`.
+4. **Dépannage rapide** : si un agent renvoie `No such agent`, vérifier que le plugin n'est pas `(disabled)` dans **Customize > Installed** / `copilot plugin list`, et utiliser le nom qualifié `foundry-m365-agents:<nom-agent>` lors des invocations `--agent` `[PROUVÉ]`.
 
 ### Activer le hook Git pré-commit et valider le kit en local
 
@@ -127,6 +141,8 @@ Avant de lancer un `azd deploy`, suivre la pyramide locale détaillée dans [`lo
 ## Exemples d'invocation concrets
 
 ### Invoquer les agents spécialistes
+
+> En CLI (`--agent`) ou dans la **GitHub Copilot App**, utiliser l'identifiant qualifié `foundry-m365-agents:<nom-agent>` (par ex. `foundry-m365-agents:foundry-m365-architect`).
 
 ```text
 @foundry-m365-architect
