@@ -1,0 +1,135 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Azure/azure-dev/main/schemas/v1.0/azure.yaml.json
+# Squelette azd unifié pour un agent hébergé Microsoft Foundry exposé sur Teams / Microsoft 365 Copilot.
+#
+# RÈGLES CRITIQUES [PROUVÉ] :
+# 1. Ne JAMAIS déclarer FOUNDRY_*, AGENT_* ni APPLICATIONINSIGHTS_CONNECTION_STRING dans environmentVariables :
+#    ces variables sont réservées et injectées automatiquement par l'hôte Foundry (les déclarer provoque des
+#    conflits ou masque l'injection plateforme).
+# 2. Si `azd deploy` échoue avec une erreur réseau `EOF` (fréquent derrière proxy ou sur HTTP/2 Go),
+#    relancer après :
+#      PowerShell : $env:GODEBUG = 'http2client=0'
+#      Bash       : export GODEBUG=http2client=0
+# 3. Les routines (`host: azure.ai.routine`) exigent des champs en camelCase (`cronExpression`, `timeZone`,
+#    `agentName`). Les clés en snake_case sont rejetées par l'extension `azure.ai.agents` même si certains
+#    exemples de documentation montrent encore du snake_case.
+# 4. Ressources payantes : exécuter `azd provision` / `azd deploy` uniquement après validation explicite.
+
+requiredVersions:
+  azd: ">=1.36.0"
+  extensions:
+    azure.ai.agents: ">=1.0.0"
+
+name: my-m365-agent
+
+services:
+  my-assistant:
+    host: azure.ai.agent
+    project: .
+    language: docker
+    docker:
+      # Construction distante dans ACR (évite Docker local ; en mode VNet privé, exige
+      # `networkRuleBypassAllowedForTasks: true` sur l'ACR ou un runner placé dans le VNet).
+      remoteBuild: true
+    kind: hosted
+    name: my-assistant
+    description: Assistant métier hébergé sur Microsoft Foundry (Teams et Microsoft 365 Copilot)
+    # Double protocole :
+    # - activity (2.0.0) : canal natif Teams / Microsoft 365 via Bot Service ;
+    # - invocations (1.0.0) : sondes de diagnostic, routines planifiées et pont passerelle MCP.
+    protocols:
+      - protocol: activity
+        version: 2.0.0
+      - protocol: invocations
+        version: 1.0.0
+    agentEndpoint:
+      protocols:
+        - activity
+        - invocations
+      authorizationSchemes:
+        - type: BotServiceRbac
+    environmentVariables:
+      - name: PYTHONNOUSERSITE
+        value: "1"
+      # Modèle déployé dans le compte Foundry (sortie Bicep MODEL_DEPLOYMENT_NAME).
+      - name: MODEL_DEPLOYMENT_NAME
+        value: ${MODEL_DEPLOYMENT_NAME}
+      # Tenant Entra attendu pour le contrôle strict d'identité sur le canal Teams.
+      - name: EXPECTED_TENANT_ID
+        value: ${EXPECTED_TENANT_ID}
+      # Publication Tenant (Agent 365 / BotServiceTenant) : "1" pour lire l'identité Teams dans l'activité
+      # lorsque Foundry ne fournit pas de sujet utilisateur dédié (tenant vérifié contre EXPECTED_TENANT_ID).
+      - name: TEAMS_TENANT_AUTH
+        value: ${TEAMS_TENANT_AUTH}
+      # Mode d'orchestration : "agentic" (harness + outils filtrés par rôle) ou "legacy" (repli déterministe).
+      - name: ORCHESTRATION_MODE
+        value: ${ORCHESTRATION_MODE}
+      # Système métier / passerelle MCP : "mcp" (passerelle ACA, cible) ou "embedded" (bouchon local démo).
+      - name: GATEWAY_MODE
+        value: ${GATEWAY_MODE}
+      - name: BUSINESS_API_BASE_URL
+        value: ${BUSINESS_API_BASE_URL}
+      - name: GATEWAY_MCP_URL
+        value: ${GATEWAY_MCP_URL}
+      - name: GATEWAY_MCP_SCOPE
+        value: ${GATEWAY_MCP_SCOPE}
+      # Base documentaire AI Search (optionnelle ; repli sur documentation locale si vide).
+      - name: AZURE_SEARCH_ENDPOINT
+        value: ${AZURE_SEARCH_ENDPOINT}
+      - name: AZURE_SEARCH_INDEX
+        value: ${AZURE_SEARCH_INDEX}
+      # Work IQ et serveurs MCP Agent 365 (Agenda / Mail) :
+      # - WORKIQ_MODE=toolbox (défaut public) : toolboxes Foundry (OAuth2 en premier pour Teams, Entra en second).
+      # - WORKIQ_MODE=direct (recommandé en mode entreprise / VNet privé où les toolboxes sont indisponibles).
+      - name: WORKIQ_MODE
+        value: ${WORKIQ_MODE}
+      - name: WORKIQ_TOOLBOX_ENDPOINT
+        value: ${WORKIQ_TOOLBOX_ENDPOINT}
+      - name: WORKIQ_CALENDAR_ENDPOINT
+        value: ${WORKIQ_CALENDAR_ENDPOINT}
+      - name: WORKIQ_MAIL_ENDPOINT
+        value: ${WORKIQ_MAIL_ENDPOINT}
+      - name: WORKIQ_CLIENT_ID
+        value: ${WORKIQ_CLIENT_ID}
+      - name: WORKIQ_AUTH_BASE_URL
+        value: ${WORKIQ_AUTH_BASE_URL}
+      # En mode entreprise, laisser WORKIQ_CLIENT_SECRET et COPILOT_BRIDGE_KEY vides et renseigner les *_SECRET_URI
+      # (secrets lus dans Key Vault par l'identité managée / identité d'agent).
+      - name: WORKIQ_CLIENT_SECRET
+        value: ${WORKIQ_CLIENT_SECRET}
+      - name: WORKIQ_CLIENT_SECRET_SECRET_URI
+        value: ${WORKIQ_CLIENT_SECRET_SECRET_URI}
+      - name: COPILOT_BRIDGE_KEY
+        value: ${COPILOT_BRIDGE_KEY}
+      - name: COPILOT_BRIDGE_KEY_SECRET_URI
+        value: ${COPILOT_BRIDGE_KEY_SECRET_URI}
+      # Garde-fou : mettre "1" uniquement en environnement de démonstration pour autoriser la tâche reset_demo.
+      - name: DEMO_RESET_ENABLED
+        value: ${DEMO_RESET_ENABLED}
+    container:
+      resources:
+        cpu: "1.0"
+        memory: 2Gi
+
+  # Routine planifiée (optionnelle) : décommenter pour activer des relances/synthèses proactives.
+  # ATTENTION : respecter strictement le format camelCase (cronExpression, timeZone, agentName).
+  # my-assistant-sweep:
+  #   host: azure.ai.routine
+  #   uses:
+  #     - my-assistant
+  #   description: Suivi proactif périodique des dossiers métier
+  #   enabled: true
+  #   triggers:
+  #     default:
+  #       type: schedule
+  #       cronExpression: "0 8 * * 1-5"
+  #       timeZone: Europe/Paris
+  #   action:
+  #     type: invoke_agent_invocations_api
+  #     agentName: my-assistant
+  #     input:
+  #       task: periodic_sweep
+
+infra:
+  provider: bicep
+  path: infra
+  module: main
